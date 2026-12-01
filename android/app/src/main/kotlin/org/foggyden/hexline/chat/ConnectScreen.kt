@@ -40,7 +40,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -690,21 +689,24 @@ internal fun PasswordField(
     // Remembered, not saved: what was typed stays out of the task's saved state.
     val state = remember { TextFieldState(value) }
     val change by rememberUpdatedState(onChange)
-    // What was last handed on, so a value catching up with typing is not taken for one set from outside.
-    var reported by remember { mutableStateOf(value) }
+    // Read here so every edit recomposes, each one then handed on below.
+    val text = state.text.toString()
+    // The caller's value last seen, and what was last handed on, so a value catching up with typing is not
+    // taken for one set from outside.
+    val last = remember { PasswordSeen(value, value) }
     // Checked as each composition applies, not later, where it could undo a character typed since.
     SideEffect {
-        if (value != reported) {
-            reported = value
-            state.setTextAndPlaceCursorAtEnd(value)
-        }
-    }
-    LaunchedEffect(state) {
-        snapshotFlow { state.text.toString() }.collect {
-            if (it != reported) {
-                reported = it
-                change(it)
+        if (value != last.value) {
+            last.value = value
+            if (value != last.reported) {
+                last.reported = value
+                state.setTextAndPlaceCursorAtEnd(value)
+                return@SideEffect
             }
+        }
+        if (text != last.reported) {
+            last.reported = text
+            change(text)
         }
     }
     OutlinedSecureTextField(
@@ -717,6 +719,11 @@ internal fun PasswordField(
         modifier = Modifier.fillMaxWidth(),
     )
 }
+
+private class PasswordSeen(
+    var value: String,
+    var reported: String,
+)
 
 @Composable
 internal fun Checked(
