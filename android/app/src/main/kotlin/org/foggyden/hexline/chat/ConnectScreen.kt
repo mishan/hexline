@@ -14,12 +14,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -27,10 +31,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -46,7 +52,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.delay
@@ -681,17 +686,44 @@ internal fun PasswordField(
     onChange: (String) -> Unit,
     label: Int = R.string.password,
 ) {
-    OutlinedTextField(
-        value,
-        onChange,
+    // Remembered, not saved: what was typed stays out of the task's saved state.
+    val state = remember { TextFieldState(value) }
+    val change by rememberUpdatedState(onChange)
+    // Read here so every edit recomposes, each one then handed on below.
+    val text = state.text.toString()
+    // The caller's value last seen, and what was last handed on, so a value catching up with typing is not
+    // taken for one set from outside.
+    val last = remember { PasswordSeen(value, value) }
+    // Checked as each composition applies, not later, where it could undo a character typed since.
+    SideEffect {
+        if (value != last.value) {
+            last.value = value
+            if (value != last.reported) {
+                last.reported = value
+                state.setTextAndPlaceCursorAtEnd(value)
+                return@SideEffect
+            }
+        }
+        if (text != last.reported) {
+            last.reported = text
+            change(text)
+        }
+    }
+    OutlinedSecureTextField(
+        state,
         label = { Text(stringResource(label)) },
-        singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
+        // Every character hidden, the last typed too.
+        textObfuscationMode = TextObfuscationMode.Hidden,
         // No suggestion learned from it, nor one that could append a space.
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
         modifier = Modifier.fillMaxWidth(),
     )
 }
+
+private class PasswordSeen(
+    var value: String,
+    var reported: String,
+)
 
 @Composable
 internal fun Checked(

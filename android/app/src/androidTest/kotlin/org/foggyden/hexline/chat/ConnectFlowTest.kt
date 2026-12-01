@@ -2,9 +2,14 @@ package org.foggyden.hexline.chat
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -13,6 +18,7 @@ import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.AnnotatedString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.foggyden.hexline.R
@@ -94,6 +100,46 @@ class ConnectFlowTest {
         rule.onNode(lost).assertDoesNotExist()
         rule.onNode(hasText(text(R.string.restore))).performClick()
         assertEquals(listOf(true to true, false to false), asked)
+    }
+
+    @Test
+    fun aPasswordFieldIsMaskedHandsOnWhatIsTypedAndFollowsAValueSetFromOutside() {
+        var password by mutableStateOf("")
+        rule.setContent { MaterialTheme { PasswordField(password, { password = it }) } }
+        val field = hasSetTextAction() and hasText(text(R.string.password))
+        rule.onNode(field).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password)).performTextInput("hunter2")
+        rule.runOnIdle {
+            assertEquals("hunter2", password)
+            password = ""
+        }
+        rule.onNode(field).performTextInput("x")
+        rule.runOnIdle { assertEquals("x", password) }
+    }
+
+    @Test
+    fun aPasswordFieldHandsOnTheSameTextRetypedInTheFrameTheCallerClearsIt() {
+        var password by mutableStateOf("")
+        var retype: (() -> Unit)? = null
+        rule.setContent {
+            MaterialTheme {
+                PasswordField(password, { password = it })
+                // After the field's own side effect has emptied it, and before anything else hears of that.
+                SideEffect {
+                    if (password.isEmpty()) retype?.invoke()
+                    retype = null
+                }
+            }
+        }
+        val field = hasSetTextAction() and hasText(text(R.string.password))
+        rule.onNode(field).performTextInput("hunter2")
+        val node = rule.onNode(field).fetchSemanticsNode()
+        val setText = node.config[SemanticsActions.SetText].action!!
+        rule.runOnIdle {
+            assertEquals("hunter2", password)
+            retype = { setText(AnnotatedString("hunter2")) }
+            password = ""
+        }
+        rule.runOnIdle { assertEquals("hunter2", password) }
     }
 
     @Test
