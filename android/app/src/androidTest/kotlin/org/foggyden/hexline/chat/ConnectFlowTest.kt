@@ -5,6 +5,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -94,6 +97,20 @@ class ConnectFlowTest {
         rule.onNode(lost).assertDoesNotExist()
         rule.onNode(hasText(text(R.string.restore))).performClick()
         assertEquals(listOf(true to true, false to false), asked)
+    }
+
+    @Test
+    fun aPasswordFieldIsMaskedHandsOnWhatIsTypedAndFollowsAValueSetFromOutside() {
+        var password by mutableStateOf("")
+        rule.setContent { MaterialTheme { PasswordField(password, { password = it }) } }
+        val field = hasSetTextAction() and hasText(text(R.string.password))
+        rule.onNode(field).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password)).performTextInput("hunter2")
+        rule.runOnIdle {
+            assertEquals("hunter2", password)
+            password = ""
+        }
+        rule.onNode(field).performTextInput("x")
+        rule.runOnIdle { assertEquals("x", password) }
     }
 
     @Test
