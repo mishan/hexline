@@ -72,13 +72,13 @@ class HolderKeysTest {
         assertThrows(NoScreenLock::class.java) { KeystoreHolderKeys(context).create(alias) }
     }
 
-    private fun shell(command: String) {
+    // Reading the output to its end waits for the command to finish.
+    private fun shell(command: String): ByteArray =
         instrumentation.uiAutomation.executeShellCommand(command).use { pfd ->
             android.os.ParcelFileDescriptor
                 .AutoCloseInputStream(pfd)
                 .readBytes()
         }
-    }
 
     private companion object {
         const val PIN = "1234"

@@ -32,6 +32,7 @@ import org.foggyden.hexline.identity.RestoreOffer
 import org.foggyden.hexline.identity.Restoring
 import org.foggyden.hexline.identity.StoredIdentity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -136,7 +137,7 @@ class ConnectFlowTest {
         val setText = node.config[SemanticsActions.SetText].action!!
         rule.runOnIdle {
             assertEquals("hunter2", password)
-            retype = { setText(AnnotatedString("hunter2")) }
+            retype = { assertTrue("the field took the retyped text", setText(AnnotatedString("hunter2"))) }
             password = ""
         }
         rule.runOnIdle { assertEquals("hunter2", password) }
