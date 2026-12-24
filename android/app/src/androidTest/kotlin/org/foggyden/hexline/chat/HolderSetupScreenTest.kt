@@ -114,7 +114,11 @@ class HolderSetupScreenTest {
         // Cleared as an activity's would be, letting go of what it registered.
         rule.runOnUiThread { owner.clear() }
         made?.let { fp ->
-            runCatching { held?.forget(fp) }
+            try {
+                held?.forget(fp)
+            } catch (_: Throwable) {
+                // Cleanup goes on to delete the identity either way.
+            }
             identities.delete(fp)
         }
         identityDir.deleteRecursively()
