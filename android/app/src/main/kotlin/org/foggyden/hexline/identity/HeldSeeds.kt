@@ -91,7 +91,9 @@ class HeldSeeds(
             withContext(NonCancellable + io) {
                 synchronized(LOCK) {
                     pending -= alias
-                    if (!kept) runCatching { keys.delete(alias) }
+                    if (!kept) {
+                        val _ = runCatching { keys.delete(alias) }
+                    }
                 }
             }
         }

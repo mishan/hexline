@@ -196,7 +196,7 @@ class KeystoreHolderKeys(
             }
         // Ended at once, so the operation holds no place a use the person
         // is about to allow would want.
-        runCatching { probe.doFinal(ByteArray(0)) }
+        val _ = runCatching { probe.doFinal(ByteArray(0)) }
         return false
     }
 
