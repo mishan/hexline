@@ -119,6 +119,10 @@ pub type Updates = mpsc::Receiver<Update>;
 /// Android init); everywhere else it needs nothing.
 pub fn platform_tls() -> Result<Arc<rustls::ClientConfig>, Error> {
     use rustls_platform_verifier::BuilderVerifierExt;
+    // ring has no post-quantum key exchange, which rustls deprecates it
+    // for; aws-lc-rs would add cmake to every NDK build, so ring stays
+    // until post-quantum is worth that.
+    #[allow(deprecated)]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     rustls::ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
