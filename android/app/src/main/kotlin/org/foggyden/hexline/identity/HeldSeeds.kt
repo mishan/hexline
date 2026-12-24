@@ -92,7 +92,11 @@ class HeldSeeds(
                 synchronized(LOCK) {
                     pending -= alias
                     if (!kept) {
-                        val _ = runCatching { keys.delete(alias) }
+                        try {
+                            keys.delete(alias)
+                        } catch (_: Throwable) {
+                            // A key left behind is the sweep's to delete.
+                        }
                     }
                 }
             }
@@ -113,7 +117,11 @@ class HeldSeeds(
         } finally {
             synchronized(LOCK) {
                 pending -= alias
-                runCatching { keys.delete(alias) }
+                try {
+                    keys.delete(alias)
+                } catch (_: Throwable) {
+                    // A key left behind is the sweep's to delete.
+                }
             }
         }
     }

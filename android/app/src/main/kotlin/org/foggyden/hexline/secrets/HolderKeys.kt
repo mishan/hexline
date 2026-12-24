@@ -196,7 +196,11 @@ class KeystoreHolderKeys(
             }
         // Ended at once, so the operation holds no place a use the person
         // is about to allow would want.
-        val _ = runCatching { probe.doFinal(ByteArray(0)) }
+        try {
+            probe.doFinal(ByteArray(0))
+        } catch (_: Throwable) {
+            // Only ending it matters here.
+        }
         return false
     }
 
